@@ -15,6 +15,7 @@ import { orderSourceIndexedEntries } from "../../media/image-source-indexes.js";
 import { normalizeMediaFacts } from "../../media/media-facts.js";
 import type { PromptImageOrderEntry } from "../../media/prompt-image-order.js";
 import { finalizeRuntimePromptImages } from "../../media/runtime-prompt-image-provenance.js";
+import type { RuntimePromptImageFactSpace } from "../../media/runtime-prompt-image-provenance.js";
 import type { RuntimeMsgContext as MsgContext } from "../templating.js";
 import { resolveAgentTurnAttachments } from "./agent-turn-attachments.js";
 
@@ -181,6 +182,7 @@ function appendOrderedImages(params: {
 function resolveMergedTurnImages(
   entries: OrderedTurnImage[],
   sourceMappingInvalid: boolean,
+  imageFactIndexSpace?: RuntimePromptImageFactSpace,
 ): {
   images?: ImageContent[];
   imageOrder?: PromptImageOrderEntry[];
@@ -195,6 +197,7 @@ function resolveMergedTurnImages(
     merged.flatMap((entry) =>
       entry.image ? [{ image: entry.image, factIndex: entry.sourceIndex ?? null }] : [],
     ),
+    imageFactIndexSpace,
   ).images;
   const imageSourceIndexes = merged.map((entry) => entry.sourceIndex);
   return {
@@ -216,6 +219,7 @@ export async function resolveCurrentTurnImages(params: {
   sourceMappingInvalid?: boolean;
   invalidSourceMappingPolicy?: "hydrate" | "infer-inline";
   extractedFileImages?: ExtractedFileImage[];
+  imageFactIndexSpace?: RuntimePromptImageFactSpace;
 }): Promise<{
   images?: ImageContent[];
   imageOrder?: PromptImageOrderEntry[];
@@ -253,7 +257,7 @@ export async function resolveCurrentTurnImages(params: {
   }
   const currentImageAttachments = collectCurrentImageAttachments(normalizedAttachments);
   if (currentImageAttachments.length === 0) {
-    return resolveMergedTurnImages(entries, sourceMappingInvalid);
+    return resolveMergedTurnImages(entries, sourceMappingInvalid, params.imageFactIndexSpace);
   }
   const describedImageIndexes = collectDescribedImageAttachmentIndexes(params.ctx);
   // The hydrate policy leaves unsourced facts eligible for the native hydration path below.
@@ -288,7 +292,7 @@ export async function resolveCurrentTurnImages(params: {
       !representedImageIndexes.has(attachment.index),
   );
   if (undescribedImageAttachments.length === 0) {
-    return resolveMergedTurnImages(entries, sourceMappingInvalid);
+    return resolveMergedTurnImages(entries, sourceMappingInvalid, params.imageFactIndexSpace);
   }
 
   try {
@@ -309,7 +313,7 @@ export async function resolveCurrentTurnImages(params: {
       logVerbose(
         `agent-runner: native OpenClaw media resolution produced ${images.length}/${undescribedImageAttachments.length} current image attachment(s); falling back to prompt image refs`,
       );
-      return resolveMergedTurnImages(entries, sourceMappingInvalid);
+      return resolveMergedTurnImages(entries, sourceMappingInvalid, params.imageFactIndexSpace);
     }
     for (const [index, image] of images.entries()) {
       appendOrderedImages({
@@ -318,11 +322,11 @@ export async function resolveCurrentTurnImages(params: {
         sourceIndex: undescribedImageAttachments[index]?.index,
       });
     }
-    return resolveMergedTurnImages(entries, sourceMappingInvalid);
+    return resolveMergedTurnImages(entries, sourceMappingInvalid, params.imageFactIndexSpace);
   } catch (error) {
     logVerbose(
       `agent-runner: media attachment image resolution failed, proceeding without native images: ${formatErrorMessage(error)}`,
     );
-    return resolveMergedTurnImages(entries, sourceMappingInvalid);
+    return resolveMergedTurnImages(entries, sourceMappingInvalid, params.imageFactIndexSpace);
   }
 }

@@ -4,12 +4,12 @@ import type { PromptImageOrderEntry } from "./prompt-image-order.js";
 // Runtime image ownership must be available before transcript mediaImageLayout materializes and
 // must survive collect batching, where several recorders are merged into one projected media list.
 
-export type ImageSourceIndexesResult =
+type ImageSourceIndexesResult =
   | { kind: "none" }
   | { kind: "mapped"; indexes: Array<number | undefined> }
   | { kind: "invalid"; reason: string; indexes: Array<number | undefined> };
 
-export type ImageSourceMappingInput = {
+type ImageSourceMappingInput = {
   indexes: readonly (number | undefined)[];
   space: "inbound-media" | "run-media";
 };

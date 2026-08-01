@@ -307,7 +307,7 @@ describe("prepareEmbeddedAttemptPromptExecution", () => {
   it("passes runner-hydrated fact ownership into embedded prompt hydration", async () => {
     const base = createInput();
     const image = { type: "image" as const, data: "managed", mimeType: "image/png" };
-    const images = finalizeRuntimePromptImages([{ image, factIndex: 0 }]).images;
+    const images = finalizeRuntimePromptImages([{ image, factIndex: 0 }], "inbound-media").images;
     const persistedMessage = {
       role: "user" as const,
       content: "inspect",
@@ -339,6 +339,49 @@ describe("prepareEmbeddedAttemptPromptExecution", () => {
           suppressedFactIndexes: [],
         },
       }),
+    );
+  });
+
+  it("does not apply collected run-media ownership to persisted inbound media", async () => {
+    const base = createInput();
+    const image = { type: "image" as const, data: "managed", mimeType: "image/png" };
+    const images = finalizeRuntimePromptImages([{ image, factIndex: 0 }], "run-media").images;
+    const persistedMessage = {
+      role: "user" as const,
+      content: "inspect",
+      __openclaw: {
+        media: [
+          { path: "/managed/voice.m4a", contentType: "audio/mp4", transcribed: true },
+          { path: "/managed/inbound.png", contentType: "image/png" },
+        ],
+      },
+    };
+    const input = createInput({
+      attempt: {
+        ...base.attempt,
+        images,
+        imageOrder: ["inline"],
+        userTurnTranscriptRecorder: {
+          message: persistedMessage,
+          resolveMessage: vi.fn(async () => persistedMessage),
+        } as unknown as NonNullable<PromptExecutionInput["attempt"]["userTurnTranscriptRecorder"]>,
+      },
+    });
+
+    await prepareEmbeddedAttemptPromptExecution(input);
+
+    expect(hoisted.detectAndLoadPromptImages).toHaveBeenCalledWith(
+      expect.objectContaining({
+        existingImages: images,
+        imageOrder: ["inline"],
+        media: [
+          expect.objectContaining({ path: "/managed/voice.m4a", transcribed: true }),
+          expect.objectContaining({ path: "/managed/inbound.png" }),
+        ],
+      }),
+    );
+    expect(hoisted.detectAndLoadPromptImages).toHaveBeenCalledWith(
+      expect.not.objectContaining({ existingImageFactIndexes: expect.anything() }),
     );
   });
 });

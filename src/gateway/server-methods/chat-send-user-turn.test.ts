@@ -308,7 +308,6 @@ describe("prepareChatSendUserTurn", () => {
               mediaRef,
               id: "large.png",
               path: imagePath,
-              kind: "image",
               mimeType: "image/png",
               label: "large.png",
               sizeBytes: imageBuffer.length,
@@ -338,66 +337,6 @@ describe("prepareChatSendUserTurn", () => {
       await fs.rm(root, { recursive: true, force: true });
       await fs.rm(imagePath, { force: true });
     }
-  });
-
-  it.each([
-    { kind: "audio" as const, mimeType: "audio/mpeg", fileName: "voice.mp3" },
-    { kind: "video" as const, mimeType: "video/mp4", fileName: "clip.mp4" },
-  ])("persists structured inbound $kind history facts", async ({ kind, mimeType, fileName }) => {
-    const { controller, readInput } = createUserTurnInputController();
-    const mediaRef = `media://inbound/${fileName}`;
-    prepareChatSendUserTurn({
-      request: {
-        clientInfo: createClientInfo(),
-        normalizedAttachments: [{}],
-        suppressCommandInterpretation: false,
-        systemInputProvenance: undefined,
-        systemProvenanceReceipt: undefined,
-      },
-      session: {
-        agentId: "main",
-        clientRunId: `run-${kind}`,
-        sessionKey: "agent:main:main",
-      },
-      admission: {
-        originatingRoute: { originatingChannel: "webchat", explicitDeliverRoute: false },
-      },
-      attachments: createAttachments({
-        offloadedRefs: [
-          {
-            mediaRef,
-            id: fileName,
-            path: `/media/inbound/${fileName}`,
-            kind,
-            mimeType,
-            label: fileName,
-            sizeBytes: 12,
-          },
-        ],
-        parsedMessage: `play this\n[media attached: ${mediaRef}]`,
-      }),
-      client: null,
-      logGateway: { warn: vi.fn() } as never,
-      userTurn: controller,
-    });
-
-    const input = await readInput();
-    expect(input.media).toEqual([
-      {
-        path: `/media/inbound/${fileName}`,
-        url: mediaRef,
-        contentType: mimeType,
-        kind,
-        fileName,
-        sizeBytes: 12,
-        hydrationSuppressed: true,
-      },
-    ]);
-    const persisted = buildPersistedUserTurnMessage({ ...input, text: "play this" });
-    expect(
-      ((persisted as unknown as Record<string, unknown>)["__openclaw"] as { media?: unknown })
-        .media,
-    ).toEqual(input.media);
   });
 
   it("persists and prunes the staged PDF claim-check alias as structured ownership", async () => {

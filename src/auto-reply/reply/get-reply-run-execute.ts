@@ -161,6 +161,7 @@ export async function executePreparedReplyRun(state: PreparedReplyRunAdmission) 
       sourceMappingInvalid: suppliedSourceResult.kind === "invalid",
       invalidSourceMappingPolicy: "hydrate",
       extractedFileImages: opts?.extractedFileImages,
+      imageFactIndexSpace: "inbound-media",
     }),
   );
   // Abort-signal attachment for queued followups:

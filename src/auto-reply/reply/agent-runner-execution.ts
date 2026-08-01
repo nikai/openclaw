@@ -227,6 +227,7 @@ async function executeAgentTurnInternalWithRetryState(
         imageSourceIndexes,
         sourceMappingInvalid,
         invalidSourceMappingPolicy: "infer-inline",
+        imageFactIndexSpace: params.sessionMediaSourceSpace,
       }),
     );
   } catch (error) {
