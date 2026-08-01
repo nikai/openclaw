@@ -238,6 +238,9 @@ export async function runEmbeddedFallbackCandidate(params: {
         forceHeartbeatTool: turn.opts?.forceHeartbeatTool,
         bootstrapContextMode: turn.opts?.bootstrapContextMode,
         bootstrapContextRunKind: params.bootstrapContextRunKind,
+        // Embedded execution keeps persisted mediaImageLayout as its ownership carrier. Collect
+        // recorders do not yet merge per-source layouts; runtime imageSourceMapping is consumed by
+        // CLI only, so this existing embedded collect gap stays explicit rather than implicit.
         images: params.currentTurnImages.images,
         imageOrder: params.currentTurnImages.imageOrder,
         abortSignal: params.runAbortSignal,
