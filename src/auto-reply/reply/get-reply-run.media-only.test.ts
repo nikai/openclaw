@@ -1,19 +1,22 @@
 // Tests media-only get-reply runs and sandboxed media attachment handling.
-import { mkdtemp, rm, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { expectDefined } from "@openclaw/normalization-core";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { detectAndLoadPromptImages } from "../../agents/embedded-agent-runner/run/images.js";
+import { readPersistedMediaImageLayout } from "../../agents/embedded-agent-runner/run/prompt-image-metadata.js";
 import {
   clearActiveEmbeddedRun,
   setActiveEmbeddedRun,
 } from "../../agents/embedded-agent-runner/runs.js";
+import { resolveStateDir } from "../../config/paths.js";
 import type { SessionEntry } from "../../config/sessions.js";
 import { logVerbose } from "../../globals.js";
 import { HEARTBEAT_RUN_SCOPE } from "../../infra/heartbeat-run-scope.js";
 import { resolveInlineImageFactIndexes } from "../../media/image-source-indexes.js";
 import { getDefaultMediaLocalRoots } from "../../media/local-roots.js";
+import { readRuntimePromptImageFactIndexes } from "../../media/runtime-prompt-image-provenance.js";
 import { MESSAGE_TOOL_ONLY_DELIVERY_HINT } from "../../plugin-sdk/message-tool-delivery-hints.js";
 import { normalizeSessionDeliveryState } from "../../utils/delivery-context.shared.js";
 import { runReplyAgent } from "./agent-runner.runtime.js";
@@ -1418,6 +1421,88 @@ describe("runPreparedReply media-only handling", () => {
       expect(candidateImages.failedMediaCount).toBe(0);
     } finally {
       await rm(tmpDir, { recursive: true, force: true });
+    }
+  });
+
+  it("hydrates an unlayouted managed supplied image exactly once for embedded and CLI", async () => {
+    const workspaceDir = await mkdtemp(path.join(os.tmpdir(), "openclaw-managed-supplied-"));
+    const imagePath = path.join(
+      resolveStateDir(),
+      "media",
+      "inbound",
+      `supplied-${process.pid}-${Date.now()}.png`,
+    );
+    const imageData = Buffer.from(
+      "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/p9sAAAAASUVORK5CYII=",
+      "base64",
+    );
+    await mkdir(path.dirname(imagePath), { recursive: true });
+    await writeFile(imagePath, imageData);
+    const params = baseParams({
+      workspaceDir,
+      ctx: createInboundBody("inspect managed supplied image"),
+      sessionCtx: createSessionBody("inspect managed supplied image"),
+      opts: { media: [{ path: imagePath, contentType: "image/png" }] },
+    });
+
+    try {
+      await runPreparedReply(params);
+
+      const call = requireRunReplyAgentCall();
+      const runnerHydration = await resolveCurrentTurnImages({
+        ctx: call.sessionCtx,
+        cfg: params.cfg,
+        images: call.followupRun.images,
+        imageOrder: call.followupRun.imageOrder,
+        imageSourceIndexes: call.followupRun.imageSourceMapping?.indexes,
+        invalidSourceMappingPolicy: "infer-inline",
+      });
+      expect(runnerHydration.images).toHaveLength(1);
+      expect(runnerHydration.imageOrder).toEqual(["inline"]);
+      expect(runnerHydration.imageSourceIndexes).toEqual([0]);
+      expect(readRuntimePromptImageFactIndexes(runnerHydration.images)).toEqual([0]);
+
+      const persistedMessage = call.followupRun.userTurnTranscriptRecorder?.message;
+      expect(persistedMessage).toBeDefined();
+      const mediaImageLayout = readPersistedMediaImageLayout(persistedMessage!);
+      expect(mediaImageLayout).toEqual({
+        slots: [{ kind: "offloaded", factIndex: 0 }],
+        suppressedFactIndexes: [],
+      });
+
+      const embeddedImages = await detectAndLoadPromptImages({
+        prompt: call.commandBody,
+        media: call.followupRun.media,
+        workspaceDir,
+        model: { input: ["text", "image"] },
+        existingImages: runnerHydration.images,
+        existingImageFactIndexes: readRuntimePromptImageFactIndexes(runnerHydration.images),
+        imageOrder: runnerHydration.imageOrder,
+        mediaImageLayout,
+      });
+      expect(embeddedImages.images).toHaveLength(1);
+      expect(embeddedImages.images[0]?.data).toBe(imageData.toString("base64"));
+      expect(embeddedImages.loadedCount).toBe(0);
+
+      const cliImages = await detectAndLoadPromptImages({
+        prompt: call.commandBody,
+        media: call.followupRun.media,
+        workspaceDir,
+        model: { input: ["text", "image"] },
+        existingImages: runnerHydration.images,
+        existingImageFactIndexes: resolveInlineImageFactIndexes({
+          imageOrder: runnerHydration.imageOrder,
+          imageSourceIndexes: runnerHydration.imageSourceIndexes,
+        }),
+        imageOrder: runnerHydration.imageOrder,
+        localRoots: [...getDefaultMediaLocalRoots(), workspaceDir],
+      });
+      expect(cliImages.images).toHaveLength(1);
+      expect(cliImages.images[0]?.data).toBe(imageData.toString("base64"));
+      expect(cliImages.loadedCount).toBe(0);
+    } finally {
+      await rm(workspaceDir, { recursive: true, force: true });
+      await rm(imagePath, { force: true });
     }
   });
 

@@ -14,6 +14,7 @@ import {
 import { orderSourceIndexedEntries } from "../../media/image-source-indexes.js";
 import { normalizeMediaFacts } from "../../media/media-facts.js";
 import type { PromptImageOrderEntry } from "../../media/prompt-image-order.js";
+import { finalizeRuntimePromptImages } from "../../media/runtime-prompt-image-provenance.js";
 import type { RuntimeMsgContext as MsgContext } from "../templating.js";
 import { resolveAgentTurnAttachments } from "./agent-turn-attachments.js";
 
@@ -190,7 +191,11 @@ function resolveMergedTurnImages(
     return sourceMappingInvalid ? { imageSourceMappingInvalid: true } : {};
   }
   const merged = orderSourceIndexedEntries(entries);
-  const images = merged.flatMap((entry) => (entry.image ? [entry.image] : []));
+  const images = finalizeRuntimePromptImages(
+    merged.flatMap((entry) =>
+      entry.image ? [{ image: entry.image, factIndex: entry.sourceIndex ?? null }] : [],
+    ),
+  ).images;
   const imageSourceIndexes = merged.map((entry) => entry.sourceIndex);
   return {
     ...(images.length > 0 ? { images } : {}),

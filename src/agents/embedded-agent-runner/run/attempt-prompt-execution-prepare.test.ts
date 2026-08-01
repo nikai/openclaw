@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { finalizeRuntimePromptImages } from "../../../media/runtime-prompt-image-provenance.js";
 
 const hoisted = vi.hoisted(() => ({
   canAdvanceSessionEntryCache: vi.fn(() => true),
@@ -297,6 +298,44 @@ describe("prepareEmbeddedAttemptPromptExecution", () => {
             { kind: "inline", factIndex: 0 },
             { kind: "offloaded", factIndex: 1 },
           ],
+          suppressedFactIndexes: [],
+        },
+      }),
+    );
+  });
+
+  it("passes runner-hydrated fact ownership into embedded prompt hydration", async () => {
+    const base = createInput();
+    const image = { type: "image" as const, data: "managed", mimeType: "image/png" };
+    const images = finalizeRuntimePromptImages([{ image, factIndex: 0 }]).images;
+    const persistedMessage = {
+      role: "user" as const,
+      content: "inspect",
+      __openclaw: {
+        media: [{ path: "/managed/inbound.png", contentType: "image/png" }],
+        mediaImageLayout: { slots: [{ kind: "offloaded" as const, factIndex: 0 }] },
+      },
+    };
+    const input = createInput({
+      attempt: {
+        ...base.attempt,
+        images,
+        imageOrder: ["inline"],
+        userTurnTranscriptRecorder: {
+          message: persistedMessage,
+          resolveMessage: vi.fn(async () => persistedMessage),
+        } as unknown as NonNullable<PromptExecutionInput["attempt"]["userTurnTranscriptRecorder"]>,
+      },
+    });
+
+    await prepareEmbeddedAttemptPromptExecution(input);
+
+    expect(hoisted.detectAndLoadPromptImages).toHaveBeenCalledWith(
+      expect.objectContaining({
+        existingImages: images,
+        existingImageFactIndexes: [0],
+        mediaImageLayout: {
+          slots: [{ kind: "offloaded", factIndex: 0 }],
           suppressedFactIndexes: [],
         },
       }),
