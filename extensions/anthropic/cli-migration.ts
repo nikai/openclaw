@@ -196,6 +196,7 @@ function buildClaudeCliAuthProfiles(
           access: credential.access,
           refresh: credential.refresh,
           expires: credential.expires,
+          ...(credential.email ? { email: credential.email } : {}),
         },
       },
     ];
@@ -211,6 +212,7 @@ function buildClaudeCliAuthProfiles(
         provider: CLAUDE_CLI_BACKEND_ID,
         token: credential.token,
         expires: credential.expires,
+        ...(credential.email ? { email: credential.email } : {}),
       },
     },
   ];

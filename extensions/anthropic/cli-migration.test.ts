@@ -531,6 +531,7 @@ describe("anthropic cli migration", () => {
         access: "access-token",
         refresh: "refresh-token",
         expires: 123,
+        email: "kai@example.com",
       },
     );
 
@@ -543,6 +544,7 @@ describe("anthropic cli migration", () => {
           access: "access-token",
           refresh: "refresh-token",
           expires: 123,
+          email: "kai@example.com",
         },
       },
     ]);
@@ -556,6 +558,7 @@ describe("anthropic cli migration", () => {
         provider: "anthropic",
         token: "bearer-token",
         expires: 123,
+        email: "kai@example.com",
       },
     );
 
@@ -567,6 +570,7 @@ describe("anthropic cli migration", () => {
           provider: "claude-cli",
           token: "bearer-token",
           expires: 123,
+          email: "kai@example.com",
         },
       },
     ]);
