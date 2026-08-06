@@ -576,6 +576,32 @@ describe("anthropic cli migration", () => {
     ]);
   });
 
+  it("omits the optional email field when Claude CLI account identity is unavailable", () => {
+    const result = buildAnthropicCliMigrationResult(
+      {},
+      {
+        type: "oauth",
+        provider: "anthropic",
+        access: "access-token",
+        refresh: "refresh-token",
+        expires: 123,
+      },
+    );
+
+    expect(result.profiles).toStrictEqual([
+      {
+        profileId: "anthropic:claude-cli",
+        credential: {
+          type: "oauth",
+          provider: "claude-cli",
+          access: "access-token",
+          refresh: "refresh-token",
+          expires: 123,
+        },
+      },
+    ]);
+  });
+
   it("does not persist a synthetic profile for Claude CLI apiKeyHelper auth", () => {
     const result = buildAnthropicCliMigrationResult(
       {},
